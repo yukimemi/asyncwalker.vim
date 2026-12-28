@@ -1,21 +1,59 @@
-*asyncwalker.txt*                                       Denops scan and walker
-=============================================================================
-asyncwalker ~
-
-Denops scan and walk files.
+*asyncwalker.txt*             Denops scan and walker             *asyncwalker*
 
 =============================================================================
-Features ~
-                                                        *asyncwalker-features*
+CONTENTS                                                *asyncwalker-contents*
 
-asyncwalker is a Vim plugin that walks files.
+    1. Introduction ................. |asyncwalker-introduction|
+    2. Features ..................... |asyncwalker-features|
+    3. Installation ................. |asyncwalker-installation|
+    4. Requirements ................. |asyncwalker-requirements|
+    5. Usage ........................ |asyncwalker-usage|
+    5.1 Filtering ................... |asyncwalker-filtering|
+    5.2 Opening a file .............. |asyncwalker-open|
+    6. Commands ..................... |asyncwalker-commands|
+    7. Config ....................... |asyncwalker-config|
+    8. Mappings ..................... |asyncwalker-mappings|
+    8.1 Walk buffer ................. |asyncwalker-walk-mappings|
+    8.2 Filter buffer ............... |asyncwalker-filter-mappings|
+    8.3 <Plug> mappings ............. |asyncwalker-plug|
+    9. Autocommands and filetypes ... |asyncwalker-autocmds|
+   10. FAQ .......................... |asyncwalker-faq|
+   11. Development .................. |asyncwalker-development|
+   12. Example ...................... |asyncwalker-example|
+   13. License ...................... |asyncwalker-license|
 
 =============================================================================
-Installation ~
-                                                    *asyncwalker-installation*
+1. Introduction ~                                   *asyncwalker-introduction*
 
-If you use folke/lazy.nvim |https://github.com/folke/lazy.nvim|.
+asyncwalker is a Denops plugin that walks a directory and lists the files it
+found in a scratch buffer at the bottom of the screen.  The walk runs in the
+background, so the editor keeps responding while it scans, and the list can be
+filtered while it is still filling in.
 
+=============================================================================
+2. Features ~                                           *asyncwalker-features*
+
+- Walks a directory in the background, so the editor stays responsive while
+  it scans.
+- Lists files only.  Directories are never listed.
+- Filters the list while you type, with a regular expression matched against
+  the full path.
+- Can be reopened without losing the list, with |:AsyncWalkResume|.
+- No settings are required to start.
+
+=============================================================================
+3. Installation ~                                   *asyncwalker-installation*
+
+Both Deno and denops.vim are required; see |asyncwalker-requirements|.
+
+Deno:                   https://deno.land/
+denops.vim:             https://github.com/vim-denops/denops.vim
+lazy.nvim:              https://github.com/folke/lazy.nvim
+vim-plug:               https://github.com/junegunn/vim-plug
+dein.vim:               https://github.com/Shougo/dein.vim
+dvpm:                   https://github.com/yukimemi/dvpm
+
+If you use folke/lazy.nvim, keep the plugin out of lazy loading:
 >
 	{
 	  "yukimemi/asyncwalker.vim",
@@ -26,94 +64,331 @@ If you use folke/lazy.nvim |https://github.com/folke/lazy.nvim|.
 	}
 <
 
-If you use yukimemi/dvpm |https://github.com/yukimemi/dvpm|.
+If you use junegunn/vim-plug:
+>
+	call plug#begin()
+	Plug 'vim-denops/denops.vim'
+	Plug 'yukimemi/asyncwalker.vim'
+	call plug#end()
+<
 
+If you use Shougo/dein.vim:
+>
+	call dein#add('vim-denops/denops.vim')
+	call dein#add('yukimemi/asyncwalker.vim')
+<
+
+If you use yukimemi/dvpm:
 >
 	dvpm.add({ url: "yukimemi/asyncwalker.vim" });
 <
 
 =============================================================================
-Requirements ~
-                                                    *asyncwalker-requirements*
+4. Requirements ~                                   *asyncwalker-requirements*
 
-- [Deno - A modern runtime for JavaScript and TypeScript](https://deno.land/)
-- [vim-denops/denops.vim: 🐜 An ecosystem of Vim/Neovim which allows developers to write cross-platform plugins in Deno](https://github.com/vim-denops/denops.vim)
+- Deno - A modern runtime for JavaScript and TypeScript
+  https://deno.land/
+- vim-denops/denops.vim
+  https://github.com/vim-denops/denops.vim
 
-=============================================================================
-Usage ~
-                                                           *asyncwalker-usage*
+asyncwalker is a Denops plugin, so "deno" has to be executable on $PATH, and
+denops.vim has to be loaded before |:AsyncWalk| does anything.  Keep the
+plugin out of lazy loading: Denops plugins are loaded asynchronously and do
+not survive being deferred.
 
-No special settings are required.
-`:AsyncWalk` and `:AsyncWalkBufferDir` command are available.
-
-=============================================================================
-Commands ~
-                                                        *asyncwalker-commands*
-
-`:AsyncWalk [--path=path]`                                         *:AsyncWalk*
-Walk files and display buffer.
-You can filter files by typing.
-If --path is not specified, current directory is used.
-
-`:AsyncWalkBufferDir`                                     *:AsyncWalkBufferDir*
-Same as `:AsyncWalk --path="%:p:h"`.
-
-:AsyncWalkResume                                             *:AsyncWalkResume*
-Resume walk buffer.
+The repository does not pin a Deno version; CI installs the latest stable one.
 
 =============================================================================
-Config ~
-                                                          *asyncwalker-config*
+5. Usage ~                                                 *asyncwalker-usage*
 
-No settings are required. However, the following settings can be made if necessary.
+No special settings are required.  |:AsyncWalk| and |:AsyncWalkBufferDir| are
+available.
 
-`g:asyncwalker_debug`                                     *g:asyncwalker_debug*
-Enable debug messages.
-default is v:false
+>
+	:AsyncWalk
+<
+Opens the walk window at the bottom of the screen and prompts
+"Search for pattern: ".  Type a pattern and press <CR> to start walking.
+Accepting an empty pattern matches every file.
 
-`g:asyncwalker_height`                                   *g:asyncwalker_height*
-Height of walk buffer.
-default is 15
+>
+	:AsyncWalk \.ts$
+<
+Arguments that are not options are used as patterns.  A pattern is a regular
+expression, matched case-insensitively against the file path, so "\.ts$" finds
+every TypeScript file.  A glob finds nothing; see |asyncwalker-faq|.
 
-`g:asyncwalker_chunk`                                     *g:asyncwalker_chunk*
-Chunk size of walk buffer.
-default is 500
+>
+	:AsyncWalk --path=~/src
+<
+The --path=<dir> argument starts the walk from <dir> instead of the current
+directory.  The value goes through Vim's expand(), so "~", "$HOME", "%" and
+"%:p:h" all work, and a relative path is resolved against the current
+directory.
 
-`g:asyncwalker_ignore`                                   *g:asyncwalker_ignore*
-Ignore patterns.
-default is ["\\.git", "\\.svn", "\\.hg", "\\.o$", "\\.obj$", "\\.a$", "\\.exe~?$", "tags$"]
+If no pattern is given, you are prompted for one, whether or not --path was
+passed.
 
-`g:asyncwalker_no_mapping`                           *g:asyncwalker_no_mapping*
-Whether to disable default mappings.
-default is v:false
+------------------------------------------------------------------------------
+5.1 Filtering ~                                    *asyncwalker-filtering*
+
+While the walk is running the list fills in as files are found.  Type on the
+filter line to narrow it down: the filter is a regular expression, matched
+case-insensitively against the full path, and the list is filtered as you
+type.
+
+An empty filter matches everything.  An invalid regular expression is ignored,
+and the list keeps the last valid filter's result.
+
+The command line shows "[<matched> / <found>]" and, once the walk is over,
+"[<matched> / <found>] walk end !".  The number of entries collected before a
+refresh is set by |g:asyncwalker_chunk|.
+
+------------------------------------------------------------------------------
+5.2 Opening a file ~                                   *asyncwalker-open*
+
+<CR> opens the entry under the cursor in the window you started the walk from,
+then closes both walk windows.  If the entry has gone away since the walk
+found it, "Not found: [<path>]" is reported first; the walk closes either way.
 
 =============================================================================
-Mappings ~
-                                                        *asyncwalker-mappings*
+6. Commands ~                                       *asyncwalker-commands*
 
-On filter buffer (`asyncwalker-filter`), you can use the following mappings.
+                                                              *:AsyncWalk*
+:AsyncWalk [--path=<dir>] [pattern ...]
+        Walk files and display buffer.
+        You can filter files by typing.
+        If --path is not specified, current directory is used.
+        If no pattern is specified, you are prompted for one.
 
-`<Plug>(asyncwalker-cursor-down)`             *<Plug>(asyncwalker-cursor-down)*
-Cursor move next line. (Default is <C-j>)
+                                                      *:AsyncWalkBufferDir*
+:AsyncWalkBufferDir
+        Same as ":AsyncWalk --path=%:p:h", using the directory of the current
+        buffer's file.
+        Takes no arguments, so it always prompts for a pattern.
 
-`<Plug>(asyncwalker-cursor-up)`                 *<Plug>(asyncwalker-cursor-up)*
-Cursor move previous line. (Default is <C-k>)
-
-`<Plug>(asyncwalker-escape)`                       *<Plug>(asyncwalker-escape)*
-Escape filter buffer and go to walk buffer. (Default is <ESC>)
-
-`<Plug>(asyncwalker-enter)`                         *<Plug>(asyncwalker-enter)*
-Open cursor selected line. (Default is <CR>)
-
-`<Plug>(asyncwalker-quit)`                           *<Plug>(asyncwalker-quit)*
-Quit walk and filter buffer. (Default is <ESC>)
-
-`<Plug>(asyncwalker-insert)`                       *<Plug>(asyncwalker-insert)*
-Go to filter buffer. (Default is i and a)
+                                                         *:AsyncWalkResume*
+:AsyncWalkResume
+        Resume walk buffer.
+        The entries that were already found are kept, the filter line is
+        restored, and the walk starts again from the current directory,
+        appending what is not in the list yet.
+        That start directory is the current one, not the directory of the
+        interrupted walk.
 
 =============================================================================
-Example ~
-                                                               *walk-example*
+7. Config ~                                           *asyncwalker-config*
+
+No settings are required.  However, the following settings can be made if
+necessary.
+
+                                                         *g:asyncwalker_debug*
+g:asyncwalker_debug
+        Enable debug messages.  They are printed from the Denops worker with
+        console.log().
+        default is v:false
+
+                                                        *g:asyncwalker_height*
+g:asyncwalker_height
+        Height of walk buffer.
+        default is 15
+
+                                                         *g:asyncwalker_chunk*
+g:asyncwalker_chunk
+        Chunk size of walk buffer.
+        The list is refreshed every this many found entries while the walk is
+        running, so a larger value means fewer redraws.
+        default is 500
+
+                                                        *g:asyncwalker_ignore*
+g:asyncwalker_ignore
+        Ignore patterns.
+        Regular expressions, matched case-insensitively against the full
+        path.  Matching files are not listed, which is also how whole
+        directories such as ".git" stay out.
+        The list replaces the default, so repeat the entries you still want:
+>
+	let g:asyncwalker_ignore = ["\\.git", "\\.svn", "\\.hg", "\\.o$",
+	      \ "\\.obj$", "\\.a$", "\\.exe~?$", "tags$", "node_modules$"]
+<
+        default is ["\\.git", "\\.svn", "\\.hg", "\\.o$", "\\.obj$",
+        "\\.a$", "\\.exe~?$", "tags$"]
+
+                                                    *g:asyncwalker_no_mapping*
+g:asyncwalker_no_mapping
+        Whether to disable default mappings.
+        Only the buffer-local defaults are disabled; the <Plug> mappings are
+        always defined.
+        The value is read once, when the Denops plugin loads, so changing it
+        later has no effect.
+        default is v:false
+
+=============================================================================
+8. Mappings ~                                       *asyncwalker-mappings*
+
+The default mappings are buffer-local and are installed when the buffer's
+'filetype' is set.  All of them are disabled by |g:asyncwalker_no_mapping|.
+
+------------------------------------------------------------------------------
+8.1 Walk buffer ~                                  *asyncwalker-walk-mappings*
+
+In the walk buffer (filetype "asyncwalker"):
+>
+	Mode   Default   Mapping
+	n, i   <CR>      <Plug>(asyncwalker-enter)
+	n      <ESC>     <Plug>(asyncwalker-quit)
+	n      i, a      <Plug>(asyncwalker-insert)
+<
+<CR> opens the entry under the cursor and closes the walk.  <ESC> stops the
+walk and closes both windows.  "i" and "a" go to the filter line, in insert
+mode.
+
+------------------------------------------------------------------------------
+8.2 Filter buffer ~                              *asyncwalker-filter-mappings*
+
+In the filter buffer (filetype "asyncwalker-filter"):
+>
+	Mode   Default   Mapping
+	n, i   <CR>      <Plug>(asyncwalker-enter)
+	i      <ESC>     <Plug>(asyncwalker-escape)
+	i      <C-j>     <Plug>(asyncwalker-cursor-down)
+	i      <C-k>     <Plug>(asyncwalker-cursor-up)
+<
+<CR> opens the entry under the cursor and closes the walk.  <ESC> leaves the
+filter line and goes back to the walk buffer.  <C-j> and <C-k> move the cursor
+in the walk buffer, wrapping around at the ends; they are insert mode only,
+because they exist to be used on the filter line without leaving insert mode.
+
+<ESC> therefore means two different things: in the walk buffer it quits,
+on the filter line it only goes back.  The filter buffer has no quit
+mapping; quit from the walk buffer.
+
+------------------------------------------------------------------------------
+8.3 <Plug> mappings ~                                 *asyncwalker-plug*
+
+All <Plug> mappings are defined even if |g:asyncwalker_no_mapping| is set, so
+the defaults can be replaced:
+>
+	augroup my_asyncwalker
+	  autocmd!
+	  autocmd FileType asyncwalker-filter
+	        \ inoremap <buffer> <C-n> <Plug>(asyncwalker-cursor-down)
+	  autocmd FileType asyncwalker-filter
+	        \ inoremap <buffer> <C-p> <Plug>(asyncwalker-cursor-up)
+	augroup END
+<
+                                             *<Plug>(asyncwalker-cursor-down)*
+<Plug>(asyncwalker-cursor-down)
+        Cursor move next line. (Default is <C-j>, filter buffer only)
+
+                                               *<Plug>(asyncwalker-cursor-up)*
+<Plug>(asyncwalker-cursor-up)
+        Cursor move previous line. (Default is <C-k>, filter buffer only)
+
+                                                  *<Plug>(asyncwalker-escape)*
+<Plug>(asyncwalker-escape)
+        Escape filter buffer and go to walk buffer.
+        (Default is <ESC>, filter buffer only)
+
+                                                   *<Plug>(asyncwalker-enter)*
+<Plug>(asyncwalker-enter)
+        Open cursor selected line. (Default is <CR>)
+
+                                                    *<Plug>(asyncwalker-quit)*
+<Plug>(asyncwalker-quit)
+        Quit walk and filter buffer. (Default is <ESC>, walk buffer only)
+
+                                                  *<Plug>(asyncwalker-insert)*
+<Plug>(asyncwalker-insert)
+        Go to filter buffer. (Default is i and a)
+
+=============================================================================
+9. Autocommands and filetypes ~                         *asyncwalker-autocmds*
+
+The walk is two scratch buffers:
+>
+	Buffer name          'filetype'           Contents
+	asyncwalker          asyncwalker          The list of found files.
+	asyncwalker-filter   asyncwalker-filter   One line: the filter
+	                                          pattern.
+<
+Both are 'buftype' "nofile", 'bufhidden' "hide" and unlisted, and are wiped
+when the walk is closed.
+
+The plugin owns three autocommand groups:
+>
+	asyncwalker         refreshes the list on CursorHold
+	asyncwalker-filter  re-filters on TextChanged, TextChangedI and
+	                    TextChangedP
+	asyncwalker-map     installs the mappings above from FileType
+<
+Your own "FileType asyncwalker" autocommands run alongside them, so this is
+the place for extra buffer-local settings:
+>
+	augroup my_asyncwalker
+	  autocmd!
+	  autocmd FileType asyncwalker
+	        \ nnoremap <buffer><silent> q <Plug>(asyncwalker-quit)
+	augroup END
+<
+=============================================================================
+10. FAQ ~                                                 *asyncwalker-faq*
+
+:AsyncWalk is not an editor command. ~
+Denops did not load the plugin.  Check that denops.vim is installed, that
+"deno" is on $PATH, and that neither plugin is lazy loaded.
+
+:AsyncWalk keeps asking "Search for pattern: ". ~
+It asks whenever no pattern argument is given, which includes
+":AsyncWalk --path=..." and every |:AsyncWalkBufferDir|.  Type a pattern, or
+press <CR> on the empty prompt to match every file.
+
+:AsyncWalk came back empty, although the directory has files. ~
+The filter may not match: it is a regular expression matched against the full
+path.  Clear the filter line, or check that |g:asyncwalker_ignore| is not
+excluding them.  Also check the counter: while the walk is running the list
+grows a chunk at a time.
+
+Typing "(" or "[" on the filter line does nothing. ~
+An unbalanced regular expression is an invalid pattern and is ignored, so the
+list keeps the previous result.  Close the group, or use literal text.
+
+<ESC> closed the whole walk. ~
+In the walk buffer <ESC> is |<Plug>(asyncwalker-quit)|, which stops the walk
+and wipes both windows.  On the filter line <ESC> only goes back to the walk
+buffer.
+
+g:asyncwalker_no_mapping had no effect. ~
+It is read once, when the Denops plugin loads.  Set it in your vimrc, before
+the plugin loads.
+
+The list only shows files, no directories. ~
+Directories are not listed by design.  Only files under the start directory
+are walked.
+
+:AsyncWalkResume walks a different directory than the walk I interrupted. ~
+It restarts from the current directory, so |:cd| back first if you want the
+same one.
+
+Glob patterns such as "*.ts" find nothing. ~
+Patterns and filters are regular expressions, not globs.  Use "\.ts$".
+
+=============================================================================
+11. Development ~                                    *asyncwalker-development*
+
+>
+	deno task check   # type-check
+	deno task lint    # lint
+	deno task fmt     # format (deno fmt owns the formatting)
+	deno task test    # test
+	deno task ci      # check + lint + fmt --check + test, what CI runs
+<
+CI runs "deno task ci" on Ubuntu, macOS and Windows.  The test suite is
+currently a smoke test in denops/asyncwalker/main_test.ts.
+
+=============================================================================
+12. Example ~                                        *asyncwalker-example*
+                                                                *walk-example*
 
 >
 	nnoremap <space>wa <cmd>AsyncWalk<cr>
@@ -124,14 +399,17 @@ Example ~
 	nnoremap <space>wd <cmd>AsyncWalkBufferDir<cr>
 	nnoremap <space>wr <cmd>AsyncWalkResume<cr>
 <
-
+Pass a pattern to skip the prompt:
+>
+	nnoremap <space>wt <cmd>AsyncWalk --path=~/src \.ts$<cr>
+<
 =============================================================================
-License ~
-                                                               *walk-license*
+13. License ~                                        *asyncwalker-license*
+                                                                *walk-license*
 
 Licensed under MIT License.
 
 Copyright (c) 2023 yukimemi
 
-
+=============================================================================
 vim:tw=78:ts=8:noet:ft=help:norl:
