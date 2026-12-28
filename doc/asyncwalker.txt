@@ -116,15 +116,20 @@ Accepting an empty pattern matches every file.
 <
 Arguments that are not options are used as patterns.  A pattern is a regular
 expression, matched case-insensitively against the file path, so "\.ts$" finds
-every TypeScript file.  A glob finds nothing; see |asyncwalker-faq|.
+every TypeScript file.
+
+Globs are not translated into regular expressions: "*.ts" is compiled as a
+regular expression too, where a leading "*" is a syntax error, so the walk
+lists nothing and reports nothing; see |asyncwalker-faq|.
 
 >
 	:AsyncWalk --path=~/src
 <
 The --path=<dir> argument starts the walk from <dir> instead of the current
-directory.  The value goes through Vim's expand(), so "~", "$HOME", "%" and
-"%:p:h" all work, and a relative path is resolved against the current
-directory.
+directory.  The value goes through Vim's expand(), so "~", "$HOME" and "%:p:h"
+all work, and a relative path is resolved against the current directory.  "%"
+on its own is the current file name, not a directory; use "%:p:h" for the
+directory that holds it.
 
 If no pattern is given, you are prompted for one, whether or not --path was
 passed.
@@ -254,10 +259,13 @@ In the filter buffer (filetype "asyncwalker-filter"):
 	i      <C-j>     <Plug>(asyncwalker-cursor-down)
 	i      <C-k>     <Plug>(asyncwalker-cursor-up)
 <
-<CR> opens the entry under the cursor and closes the walk.  <ESC> leaves the
-filter line and goes back to the walk buffer.  <C-j> and <C-k> move the cursor
-in the walk buffer, wrapping around at the ends; they are insert mode only,
-because they exist to be used on the filter line without leaving insert mode.
+<CR> moves to the walk buffer and opens the entry under the cursor there, then
+closes the walk.  The filter line is a single line, so it is the walk buffer's
+cursor, the one <C-j> and <C-k> move, that decides which entry is opened.
+<ESC> leaves the filter line and goes back to the walk buffer.  <C-j> and
+<C-k> move the cursor in the walk buffer, wrapping around at the ends; they
+are insert mode only, because they exist to be used on the filter line
+without leaving insert mode.
 
 <ESC> therefore means two different things: in the walk buffer it quits,
 on the filter line it only goes back.  The filter buffer has no quit
@@ -370,8 +378,12 @@ are walked.
 It restarts from the current directory, so |:cd| back first if you want the
 same one.
 
-Glob patterns such as "*.ts" find nothing. ~
-Patterns and filters are regular expressions, not globs.  Use "\.ts$".
+Glob patterns such as "*.ts" list nothing and print no error. ~
+Patterns are compiled as regular expressions, not as globs, and "*.ts" is not
+a valid regular expression: new RegExp("*.ts", "i") throws a SyntaxError
+("Nothing to repeat").  The walk window opens empty and the error never
+reaches you, so nothing is reported unless |g:asyncwalker_debug| is set.  Use
+"\.ts$" instead.
 
 =============================================================================
 11. Development ~                                    *asyncwalker-development*

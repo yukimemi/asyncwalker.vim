@@ -77,13 +77,15 @@ Type a pattern and press `<CR>` to start walking. Accepting an empty pattern mat
 :AsyncWalk \.ts$
 ```
 
-Arguments that are not options are used as patterns. A pattern is a regular expression, matched case-insensitively against the file path, so `\.ts$` finds every TypeScript file. `*.ts` is a glob and finds nothing.
+Arguments that are not options are used as patterns. A pattern is a regular expression, matched case-insensitively against the file path, so `\.ts$` finds every TypeScript file.
+Globs are not translated into regular expressions: `*.ts` is compiled as a regular expression too, where a leading `*` is a syntax error, so the walk lists nothing and reports nothing. See [the FAQ](#faq).
 
 ```vim
 :AsyncWalk --path=~/src
 ```
 
-`--path=<dir>` starts the walk from `<dir>` instead of the current directory. The value goes through Vim's `expand()`, so `~`, `$HOME`, `%` and `%:p:h` all work, and a relative path is resolved against the current directory.
+`--path=<dir>` starts the walk from `<dir>` instead of the current directory. The value goes through Vim's `expand()`, so `~`, `$HOME` and `%:p:h` all work, and a relative path is resolved against the current directory.
+`%` on its own is the current file name, not a directory; use `%:p:h` for the directory that holds it.
 If no pattern is given, you are prompted for one, whether or not `--path` was passed.
 
 ## Filtering
@@ -166,12 +168,14 @@ The default mappings are buffer-local and are installed when the buffer's `filet
 
 | Mode | Default | Mapping | Description |
 | ---- | ------- | ------- | ----------- |
-| n, i | `<CR>` | `<Plug>(asyncwalker-enter)` | Open the entry under the cursor and close the walk. |
+| n, i | `<CR>` | `<Plug>(asyncwalker-enter)` | Go to the walk buffer, open the entry under *its* cursor, and close the walk. |
 | i | `<ESC>` | `<Plug>(asyncwalker-escape)` | Leave the filter line and go back to the walk buffer. |
 | i | `<C-j>` | `<Plug>(asyncwalker-cursor-down)` | Move the cursor in the walk buffer to the next line. |
 | i | `<C-k>` | `<Plug>(asyncwalker-cursor-up)` | Move the cursor in the walk buffer to the previous line. |
 
 `<Plug>(asyncwalker-cursor-down)` and `<Plug>(asyncwalker-cursor-up)` are insert mode only, because they are meant to be used on the filter line without leaving insert mode. They move the cursor in the walk buffer, not in the filter buffer, and wrap around at the ends.
+
+`<CR>` on the filter line does not read the filter line's own cursor: it moves to the walk buffer first and opens the entry under the cursor there, which is the line `<C-j>` and `<C-k>` move.
 
 `<ESC>` therefore means two different things: in the walk buffer it quits, on the filter line it only goes back. The filter buffer has no quit mapping; quit from the walk buffer.
 
@@ -252,8 +256,8 @@ Directories are not listed by design. Only files under the start directory are w
 **`:AsyncWalkResume` walks a different directory than the walk I interrupted.**
 It restarts from the current directory, so `:cd` back first if you want the same one.
 
-**Patterns like `*.ts` find nothing.**
-Patterns and filters are regular expressions, not globs. Use `\.ts$`.
+**Patterns like `*.ts` list nothing and print no error.**
+Patterns are compiled as regular expressions, not as globs, and `*.ts` is not a valid regular expression: `new RegExp("*.ts")` throws `SyntaxError: ... Nothing to repeat`. The walk window opens empty and the error never reaches you, so nothing is reported unless `g:asyncwalker_debug` is set. Use `\.ts$` instead.
 
 # Development
 
